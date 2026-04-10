@@ -1,0 +1,585 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Resume Parser — AI-Powered Data Normalization Engine</title>
+    <meta name="description" content="Transform unstructured resume text into clean, structured JSON. AI-powered parsing with intelligent data normalization.">
+    <link rel="stylesheet" href="{% static 'parser/styles.css' %}">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📄</text></svg>">
+</head>
+<body>
+
+<!-- Animated Background -->
+<div class="bg-animation"></div>
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+<div class="orb orb-3"></div>
+
+<!-- Toast Container -->
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- Main Content -->
+<div class="app-container">
+
+    <!-- Header -->
+    <header class="header fade-in">
+        <div class="header-badge">
+            <span class="dot"></span>
+            Resume Parser Engine
+        </div>
+        <h1>Resume Parser</h1>
+        <p>Transform unstructured resume text into clean, structured data — ready for your database, tables, and exports.</p>
+    </header>
+
+    <!-- Stats Bar -->
+    <div class="stats-bar fade-in fade-in-delay-1" id="statsBar">
+        <div class="stat-card">
+            <div class="stat-value" id="statTotal">0</div>
+            <div class="stat-label">Total Resumes</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value" id="statFresher">0</div>
+            <div class="stat-label">Freshers</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value" id="statExperienced">0</div>
+            <div class="stat-label">Experienced</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value" id="statSkills">0</div>
+            <div class="stat-label">Unique Skills</div>
+        </div>
+    </div>
+
+    <!-- Main Input/Output Grid -->
+    <div class="main-grid fade-in fade-in-delay-2">
+
+        <!-- Input Panel -->
+        <div class="glass-card" id="inputPanel">
+            <div class="card-header">
+                <div class="icon">📝</div>
+                <div>
+                    <h2>Input</h2>
+                    <div class="subtitle">Paste raw resume text, CSV data, or messy input</div>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="file-drop-zone" id="dropZone">
+                    <div class="icon">📄</div>
+                    <div>Drag & drop PDF / Image here or click to upload</div>
+                    <input type="file" id="resumeFile" accept=".pdf,image/png,image/jpeg,image/jpg" onchange="updateFileName()">
+                    <div class="file-name" id="fileNameDisplay"></div>
+                </div>
+
+                <div style="text-align: center; color: var(--text-muted); margin-bottom: 15px; font-size: 13px;">— OR PASTE TEXT —</div>
+
+                <textarea
+                    class="input-textarea"
+                    id="resumeInput"
+                    placeholder="Paste resume text here...&#10;&#10;Examples:&#10;• ram,btech informatio technology,chennai,tamil nadu, i know css,html,pythohn,java&#10;• My name is Priya. I have a BTech in CSE from Bangalore. I know React, Node.js, Python. 3 years experience.&#10;• john doe | mca | mumbai maharashtra | java spring boot docker kubernetes | 5 yrs exp"
+                    spellcheck="false"
+                ></textarea>
+
+                <div class="btn-row">
+                    <button class="btn btn-primary" id="parseBtn" onclick="parseResume()">
+                        <span class="spinner"></span>
+                        <span class="btn-text">⚡ Parse Resume</span>
+                    </button>
+                    <button class="btn btn-secondary" onclick="clearInput()">
+                        🗑️ Clear
+                    </button>
+                </div>
+
+                <!-- Example Chips -->
+                <div class="example-section">
+                    <div class="label">Try an example</div>
+                    <div class="example-chips">
+                        <div class="example-chip" onclick="loadExample(0)">ram,btech IT,chennai,TN,html,css,pythohn</div>
+                        <div class="example-chip" onclick="loadExample(1)">Priya, MCA, Bangalore, React Node 3yrs</div>
+                        <div class="example-chip" onclick="loadExample(2)">John Doe | BTech CSE | Mumbai | Java Spring 5yr</div>
+                        <div class="example-chip" onclick="loadExample(3)">Messy OCR text sample</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Output Panel -->
+        <div class="glass-card" id="outputPanel">
+            <div class="card-header">
+                <div class="icon">📊</div>
+                <div>
+                    <h2>Parsed Output</h2>
+                    <div class="subtitle">Clean, structured JSON — ready for database</div>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="result-container">
+                    <button class="copy-btn" id="copyBtn" onclick="copyJSON()" style="display:none;">
+                        📋 Copy
+                    </button>
+                    <div id="resultArea">
+                        <div class="empty-state">
+                            <div class="empty-icon">{ }</div>
+                            <p>Parsed JSON will appear here</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Data Table Section -->
+    <div class="table-section glass-card fade-in fade-in-delay-3" id="tableSection">
+        <div class="card-header">
+            <div class="icon">📋</div>
+            <div>
+                <h2>Parsed Resumes</h2>
+                <div class="subtitle">All parsed data stored in database</div>
+            </div>
+        </div>
+        <div class="table-toolbar">
+            <input
+                type="text"
+                class="search-input"
+                id="searchInput"
+                placeholder="🔍 Search resumes..."
+                oninput="filterTable()"
+            >
+            <div class="table-actions">
+                <button class="btn btn-secondary btn-sm" onclick="exportCSV()">📥 Export CSV</button>
+                <button class="btn btn-secondary btn-sm" onclick="exportJSON()">📥 Export JSON</button>
+                <button class="btn btn-danger btn-sm" onclick="clearAll()">🗑️ Clear All</button>
+            </div>
+        </div>
+        <div class="table-wrapper">
+            <table class="data-table" id="dataTable">
+                <thead>
+                    <tr>
+                        <th onclick="sortTable(0)"># <span class="sort-icon">▼</span></th>
+                        <th onclick="sortTable(1)">Name <span class="sort-icon">▼</span></th>
+                        <th onclick="sortTable(2)">Education <span class="sort-icon">▼</span></th>
+                        <th onclick="sortTable(3)">Location <span class="sort-icon">▼</span></th>
+                        <th onclick="sortTable(4)">Skills <span class="sort-icon">▼</span></th>
+                        <th onclick="sortTable(5)">Experience <span class="sort-icon">▼</span></th>
+                        <th onclick="sortTable(6)">Level <span class="sort-icon">▼</span></th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody">
+                </tbody>
+            </table>
+            <div class="table-empty" id="tableEmpty">
+                <div class="empty-icon">📭</div>
+                <p>No resumes parsed yet. Enter some text above to get started!</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer fade-in fade-in-delay-4">
+        <p>Resume Parser & Data Normalization Engine — Built with Django & 💜</p>
+    </footer>
+</div>
+
+<script>
+// ============================================================
+// STATE
+// ============================================================
+let allResumes = [];
+let lastParsedJSON = null;
+let sortCol = -1;
+let sortAsc = true;
+
+// ============================================================
+// EXAMPLES
+// ============================================================
+const EXAMPLES = [
+    "ram,btech informatio technology,chennai,tamil nadu, i know css,html,pythohn,java",
+    "My name is Priya. I have a MCA degree from Bangalore Karnataka. I know React, Node.js, Python, MongoDB. I have 3 years of experience.",
+    "John Doe | BTech Computer Science and Engineering | Mumbai, Maharashtra | Java, Spring Boot, Docker, Kubernetes, AWS | 5 years experience",
+    "anitha   bsc  compter sciense   ,  coimbatore  tamilnadu,  i   am  skilled  in  react  angular  node  javascrpt  css  html   ml  python  , 2 yr  exp"
+];
+
+function loadExample(index) {
+    document.getElementById('resumeInput').value = EXAMPLES[index];
+    document.getElementById('resumeInput').focus();
+    showToast('Example loaded! Click "Parse Resume" to process.', 'info');
+}
+
+// ============================================================
+// PARSE RESUME
+// ============================================================
+async function parseResume() {
+    const input = document.getElementById('resumeInput').value.trim();
+    const fileInput = document.getElementById('resumeFile');
+    const file = fileInput.files[0];
+
+    if (!input && !file) {
+        showToast('Please enter some text or drop a file first.', 'error');
+        return;
+    }
+
+    const btn = document.getElementById('parseBtn');
+    btn.classList.add('loading');
+    btn.disabled = true;
+
+    try {
+        const formData = new FormData();
+        if (input) formData.append('input_text', input);
+        if (file) formData.append('file', file);
+
+        const response = await fetch('/api/parse/', {
+            method: 'POST',
+            body: formData
+        });
+
+        const data = await response.json();
+
+        if (data.error) {
+            showToast(data.error, 'error');
+            return;
+        }
+
+        if (data.warning) {
+            showToast(data.warning, 'error');
+        } else {
+            showToast('Resume parsed and saved successfully! ✨', 'success');
+        }
+
+        lastParsedJSON = data.data;
+        renderJSON(data.data);
+        document.getElementById('copyBtn').style.display = 'flex';
+
+        // Refresh the table
+        loadResumes();
+
+    } catch (err) {
+        showToast('Failed to parse resume: ' + err.message, 'error');
+    } finally {
+        btn.classList.remove('loading');
+        btn.disabled = false;
+    }
+}
+
+// ============================================================
+// RENDER JSON WITH SYNTAX HIGHLIGHTING
+// ============================================================
+function renderJSON(data) {
+    const container = document.getElementById('resultArea');
+    // Build the display JSON (without id, raw_input, created_at for clean output)
+    const displayObj = {
+        name: data.name,
+        education: data.education,
+        location: data.location,
+        skills: data.skills,
+        experience: data.experience
+    };
+
+    const highlighted = syntaxHighlight(JSON.stringify(displayObj, null, 2));
+    container.innerHTML = `<div class="json-output">${highlighted}</div>`;
+}
+
+function syntaxHighlight(json) {
+    json = json.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return json.replace(
+        /("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g,
+        function (match) {
+            let cls = 'json-number';
+            if (/^"/.test(match)) {
+                if (/:$/.test(match)) {
+                    cls = 'json-key';
+                    match = match.replace(/"/g, '"');
+                } else {
+                    cls = 'json-string';
+                }
+            } else if (/true|false/.test(match)) {
+                cls = 'json-number';
+            } else if (/null/.test(match)) {
+                cls = 'json-null';
+            }
+            return `<span class="${cls}">${match}</span>`;
+        }
+    );
+}
+
+// ============================================================
+// LOAD & RENDER TABLE
+// ============================================================
+async function loadResumes() {
+    try {
+        const response = await fetch('/api/resumes/');
+        const data = await response.json();
+        allResumes = data.resumes || [];
+        renderTable(allResumes);
+        updateStats(allResumes);
+    } catch (err) {
+        console.error('Failed to load resumes:', err);
+    }
+}
+
+function renderTable(resumes) {
+    const tbody = document.getElementById('tableBody');
+    const empty = document.getElementById('tableEmpty');
+
+    if (resumes.length === 0) {
+        tbody.innerHTML = '';
+        empty.style.display = 'block';
+        return;
+    }
+
+    empty.style.display = 'none';
+    tbody.innerHTML = resumes.map((r, i) => {
+        const skills = (r.skills || []).map(s =>
+            `<span class="skill-tag">${escapeHtml(s)}</span>`
+        ).join('');
+
+        const levelClass = (r.experience?.experience_level || 'Fresher').toLowerCase();
+        const level = r.experience?.experience_level || 'Fresher';
+        const years = r.experience?.years || '0';
+
+        return `
+            <tr style="animation-delay: ${i * 0.05}s">
+                <td>${r.id}</td>
+                <td class="name-cell">${r.name || '<span class="null-value">null</span>'}</td>
+                <td>${r.education || '<span class="null-value">null</span>'}</td>
+                <td>${r.location || '<span class="null-value">null</span>'}</td>
+                <td><div class="skill-tags">${skills || '<span class="null-value">null</span>'}</div></td>
+                <td>${years} yr${years !== '1' ? 's' : ''}</td>
+                <td><span class="level-badge ${levelClass}">${level}</span></td>
+                <td><button class="delete-row-btn" onclick="deleteResume(${r.id})" title="Delete">🗑️</button></td>
+            </tr>
+        `;
+    }).join('');
+}
+
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.appendChild(document.createTextNode(text));
+    return div.innerHTML;
+}
+
+function updateStats(resumes) {
+    document.getElementById('statTotal').textContent = resumes.length;
+    document.getElementById('statFresher').textContent = resumes.filter(r =>
+        r.experience?.experience_level === 'Fresher'
+    ).length;
+    document.getElementById('statExperienced').textContent = resumes.filter(r =>
+        r.experience?.experience_level !== 'Fresher'
+    ).length;
+
+    const allSkills = new Set();
+    resumes.forEach(r => (r.skills || []).forEach(s => allSkills.add(s)));
+    document.getElementById('statSkills').textContent = allSkills.size;
+}
+
+// ============================================================
+// TABLE FEATURES
+// ============================================================
+function filterTable() {
+    const query = document.getElementById('searchInput').value.toLowerCase();
+    const filtered = allResumes.filter(r => {
+        const searchStr = [
+            r.name, r.education, r.location,
+            ...(r.skills || []),
+            r.experience?.experience_level,
+            r.experience?.years
+        ].filter(Boolean).join(' ').toLowerCase();
+        return searchStr.includes(query);
+    });
+    renderTable(filtered);
+}
+
+function sortTable(colIndex) {
+    if (sortCol === colIndex) {
+        sortAsc = !sortAsc;
+    } else {
+        sortCol = colIndex;
+        sortAsc = true;
+    }
+
+    const fields = ['id', 'name', 'education', 'location', 'skills', 'experience.years', 'experience.experience_level'];
+    const field = fields[colIndex];
+
+    allResumes.sort((a, b) => {
+        let valA, valB;
+        if (field === 'experience.years') {
+            valA = parseInt(a.experience?.years || '0');
+            valB = parseInt(b.experience?.years || '0');
+        } else if (field === 'experience.experience_level') {
+            const levels = { 'Fresher': 0, 'Junior': 1, 'Mid': 2, 'Senior': 3 };
+            valA = levels[a.experience?.experience_level] || 0;
+            valB = levels[b.experience?.experience_level] || 0;
+        } else if (field === 'skills') {
+            valA = (a.skills || []).length;
+            valB = (b.skills || []).length;
+        } else {
+            valA = (a[field] || '').toLowerCase();
+            valB = (b[field] || '').toLowerCase();
+        }
+
+        if (valA < valB) return sortAsc ? -1 : 1;
+        if (valA > valB) return sortAsc ? 1 : -1;
+        return 0;
+    });
+
+    renderTable(allResumes);
+
+    // Update sort icons
+    document.querySelectorAll('.data-table thead th').forEach((th, i) => {
+        th.classList.toggle('sorted', i === colIndex);
+        const icon = th.querySelector('.sort-icon');
+        if (icon) icon.textContent = (i === colIndex && !sortAsc) ? '▲' : '▼';
+    });
+}
+
+// ============================================================
+// DELETE & CLEAR
+// ============================================================
+async function deleteResume(id) {
+    if (!confirm('Delete this resume entry?')) return;
+
+    try {
+        const response = await fetch(`/api/resumes/${id}/delete/`, { method: 'DELETE' });
+        const data = await response.json();
+        if (data.success) {
+            showToast('Resume deleted.', 'success');
+            loadResumes();
+        } else {
+            showToast(data.error || 'Failed to delete.', 'error');
+        }
+    } catch (err) {
+        showToast('Failed to delete: ' + err.message, 'error');
+    }
+}
+
+async function clearAll() {
+    if (!confirm('Delete ALL resume entries? This cannot be undone.')) return;
+
+    try {
+        const response = await fetch('/api/resumes/clear/', { method: 'DELETE' });
+        const data = await response.json();
+        if (data.success) {
+            showToast(data.message, 'success');
+            loadResumes();
+        }
+    } catch (err) {
+        showToast('Failed to clear: ' + err.message, 'error');
+    }
+}
+
+// ============================================================
+// EXPORT
+// ============================================================
+function exportCSV() {
+    if (allResumes.length === 0) {
+        showToast('No data to export.', 'error');
+        return;
+    }
+    window.location.href = '/api/export/csv/';
+    showToast('CSV download started!', 'success');
+}
+
+function exportJSON() {
+    if (allResumes.length === 0) {
+        showToast('No data to export.', 'error');
+        return;
+    }
+    window.location.href = '/api/export/json/';
+    showToast('JSON download started!', 'success');
+}
+
+// ============================================================
+// COPY JSON
+// ============================================================
+function copyJSON() {
+    if (!lastParsedJSON) return;
+
+    const displayObj = {
+        name: lastParsedJSON.name,
+        education: lastParsedJSON.education,
+        location: lastParsedJSON.location,
+        skills: lastParsedJSON.skills,
+        experience: lastParsedJSON.experience
+    };
+
+    navigator.clipboard.writeText(JSON.stringify(displayObj, null, 2)).then(() => {
+        const btn = document.getElementById('copyBtn');
+        btn.innerHTML = '✅ Copied!';
+        btn.classList.add('copied');
+        setTimeout(() => {
+            btn.innerHTML = '📋 Copy';
+            btn.classList.remove('copied');
+        }, 2000);
+    });
+}
+
+// ============================================================
+// CLEAR INPUT
+// ============================================================
+function clearInput() {
+    document.getElementById('resumeInput').value = '';
+    const fileInput = document.getElementById('resumeFile');
+    if (fileInput) fileInput.value = '';
+    document.getElementById('fileNameDisplay').textContent = '';
+    
+    document.getElementById('resultArea').innerHTML = `
+        <div class="empty-state">
+            <div class="empty-icon">{ }</div>
+            <p>Parsed JSON will appear here</p>
+        </div>
+    `;
+    document.getElementById('copyBtn').style.display = 'none';
+    lastParsedJSON = null;
+}
+
+function updateFileName() {
+    const fileInput = document.getElementById('resumeFile');
+    const display = document.getElementById('fileNameDisplay');
+    if (fileInput.files.length > 0) {
+        display.textContent = 'Selected: ' + fileInput.files[0].name;
+    } else {
+        display.textContent = '';
+    }
+}
+
+// ============================================================
+// TOAST NOTIFICATIONS
+// ============================================================
+function showToast(message, type = 'info') {
+    const container = document.getElementById('toastContainer');
+    const toast = document.createElement('div');
+    toast.className = `toast ${type}`;
+
+    const icons = { success: '✅', error: '❌', info: 'ℹ️' };
+    toast.innerHTML = `<span>${icons[type] || ''}</span><span>${message}</span>`;
+
+    container.appendChild(toast);
+
+    setTimeout(() => {
+        toast.classList.add('toast-exit');
+        setTimeout(() => toast.remove(), 300);
+    }, 3500);
+}
+
+// ============================================================
+// KEYBOARD SHORTCUT
+// ============================================================
+document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        parseResume();
+    }
+});
+
+// ============================================================
+// INIT
+// ============================================================
+document.addEventListener('DOMContentLoaded', () => {
+    loadResumes();
+});
+</script>
+
+</body>
+</html>
